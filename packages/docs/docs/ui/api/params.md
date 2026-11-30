@@ -297,7 +297,7 @@ Example
 import {
 	FindkitUI,
 	html,
-} from "https://cdn.findkit.com/ui/v1.1.0/esm/index.js";
+} from "https://cdn.findkit.com/ui/v1.7.2/esm/index.js";
 
 const ui = new FindkitUI({
 	publicToken: "<TOKEN>",
