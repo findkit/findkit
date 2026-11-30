@@ -149,11 +149,17 @@ test.describe("response messages", () => {
 
 test.describe("hit urls", () => {
 	test("links only to web pages", async ({ page }) => {
+		// Counted here because the page is navigated away at the end
+		let runCount = 0;
+		await page.exposeFunction("reportRun", () => {
+			runCount++;
+		});
+
 		await mockResponse(page, {
 			hits: [
 				hit({ title: "Web hit", url: "https://shop.findkit.invalid/first" }),
-				hit({ title: "Script hit", url: "javascript:window.didRun = 1" }),
-				hit({ title: "Odd hit", url: " JaVa\tScRiPt:window.didRun = 2" }),
+				hit({ title: "Script hit", url: "javascript:window.reportRun()" }),
+				hit({ title: "Odd hit", url: " JaVa\tScRiPt:window.reportRun()" }),
 				hit({ title: "Data hit", url: "data:text/html,x" }),
 				hit({ title: "Relative hit", url: "/relative" }),
 			],
@@ -179,7 +185,9 @@ test.describe("hit urls", () => {
 		await page.keyboard.press("ArrowDown");
 		await page.keyboard.press("Enter");
 
-		expect(await page.evaluate(() => (window as any).didRun)).toBeUndefined();
+		// Opening the "Script hit" goes to a blank page
+		await page.waitForURL("about:blank");
+		expect(runCount).toBe(0);
 	});
 });
 
@@ -211,6 +219,47 @@ test.describe("search endpoint", () => {
 			await expect
 				.poll(() => Array.from(hosts))
 				.toEqual(["search.findkit.com"]);
+		});
+	}
+
+	for (const publicToken of ["test:other.invalid/", "../../x?a="]) {
+		test(`is not built from an invalid public token: ${publicToken}`, async ({
+			page,
+		}) => {
+			const hosts = new Set<string>();
+			page.on("request", (request) => {
+				if (request.method() === "POST") {
+					hosts.add(new URL(request.url()).host);
+				}
+			});
+
+			const errors: string[] = [];
+			page.on("pageerror", (error) => {
+				errors.push(error.message);
+			});
+
+			await mockResponse(page, {});
+			await page.route(
+				(url) => url.hostname.endsWith("other.invalid"),
+				(route) => route.abort(),
+			);
+
+			await page.goto(staticEntry("/dummy"));
+
+			await page.evaluate(async (publicToken) => {
+				const ui = new MOD.FindkitUI({ publicToken });
+				ui.openFrom("#open-button");
+			}, publicToken);
+
+			await page.locator("#open-button").click();
+
+			// WebKit prefixes the message with "Error: "
+			await expect
+				.poll(() => errors.join("\n"))
+				.toContain("[findkit] Invalid public token");
+
+			expect(Array.from(hosts)).toEqual([]);
+			await expect(page.locator(".findkit--container")).toHaveCount(0);
 		});
 	}
 });

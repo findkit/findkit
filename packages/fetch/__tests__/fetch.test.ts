@@ -253,6 +253,86 @@ describe("createSearchEndpoint", () => {
 		);
 	});
 
+	test("accepts a token with an empty region", () => {
+		expect(createSearchEndpoint("ptoken:")).toBe(
+			"https://search.findkit.com/c/ptoken:/search?p=ptoken:",
+		);
+	});
+
+	test.each([
+		// region
+		"ptoken:other.invalid/",
+		"ptoken:other.invalid",
+		"ptoken:x@127.0.0.1/",
+		"ptoken:a/b",
+		"ptoken:a?b",
+		"ptoken:a#b",
+		"ptoken:a\\b",
+		"ptoken:a b",
+		"ptoken:a%2Fb",
+		"ptoken:US-EAST-1",
+		"ptoken:us-east-1\n",
+		"ptoken:us-east-1:extra",
+		"ptoken:us-east-1:@other.invalid/",
+		// project id
+		"",
+		":us-east-1",
+		".",
+		"..",
+		"../../x",
+		"..\\..\\x",
+		"%2e%2e/%2e%2e/x",
+		"ptoken/../x",
+		"ptoken?p=other&x=",
+		"ptoken&warmup",
+		"ptoken#",
+		"ptoken=x",
+		"ptoken@other.invalid",
+		"p token",
+		" ptoken",
+		"ptoken\t",
+		"ptoken.x",
+		"ptökén",
+	])("rejects the public token %j", (publicToken) => {
+		expect(() => createSearchEndpoint(publicToken)).toThrow(
+			"[findkit] Invalid public token",
+		);
+	});
+
+	test.each([
+		["ptoken"],
+		{ toString: () => "ptoken", split: () => ["x", "other.invalid/"] },
+		123,
+		null,
+		undefined,
+	])("rejects the non-string public token %j", (publicToken) => {
+		expect(() => createSearchEndpoint(publicToken as any)).toThrow(
+			"[findkit] Invalid public token",
+		);
+	});
+
+	test.each(["ptoken", "pP9OymWOd", "p4324", "p_a-b", "p1:xx-east-1"])(
+		"accepts the public token %j",
+		(publicToken) => {
+			expect(() => createSearchEndpoint(publicToken)).not.toThrow();
+		},
+	);
+
+	test("rejects an invalid public token when creating a fetcher", () => {
+		expect(() =>
+			createFindkitFetcher({ publicToken: "ptoken:other.invalid/" }),
+		).toThrow("[findkit] Invalid public token");
+	});
+
+	test("does not check the token when a search endpoint is given", () => {
+		expect(() =>
+			createFindkitFetcher({
+				publicToken: "ptoken:other.invalid/",
+				searchEndpoint: "https://test.invalid/search",
+			}),
+		).not.toThrow();
+	});
+
 	test("is built only from the public token", () => {
 		vi.stubGlobal("location", {
 			hash: "#__findkit_subdomain=other.invalid/x&__findkit_version=z",

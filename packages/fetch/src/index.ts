@@ -218,6 +218,14 @@ export function createSearchEndpoint(publicToken: string) {
 	const version = "c";
 	let subdomain = "search";
 
+	// The token is used in the url as is and its region in the hostname
+	if (
+		typeof publicToken !== "string" ||
+		!/^[A-Za-z0-9_-]+(:[a-z0-9-]*)?$/.test(publicToken)
+	) {
+		throw new Error("[findkit] Invalid public token");
+	}
+
 	let region = publicToken.split(":", 2)[1];
 
 	// search.findkit.com is the eu-north-1 so must not set it explicitly
