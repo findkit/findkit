@@ -191,6 +191,55 @@ test.describe("hit urls", () => {
 	});
 });
 
+test.describe("hits without a web url", () => {
+	test("are rendered in the response order when the results change", async ({
+		page,
+	}) => {
+		const blocked = (title: string) =>
+			hit({ title, url: "javascript:void(0)" });
+
+		const responses: Record<string, ReturnType<typeof hit>[]> = {
+			first: [blocked("A"), blocked("B"), blocked("C"), blocked("D")],
+			second: [blocked("D"), blocked("B")],
+			third: [blocked("C"), blocked("D"), blocked("A"), blocked("B")],
+		};
+
+		await page.route(
+			(url) => url.hostname.endsWith(".findkit.com"),
+			async (route, request) => {
+				const body = request.postDataJSON() as { q?: string } | null;
+				const hits = responses[body?.q ?? ""] ?? [];
+				await route.fulfill({
+					json: {
+						groups: [{ total: hits.length, duration: 5, hits }],
+						duration: 5,
+						messages: [],
+					},
+				});
+			},
+		);
+
+		await page.goto(staticEntry("/dummy"));
+		await page.evaluate(async () => {
+			const ui = new MOD.FindkitUI({ publicToken: "test" });
+			ui.openFrom("#open-button");
+			Object.assign(window, { ui });
+		});
+		await page.locator("#open-button").click();
+
+		const titles = page.locator(".findkit--hit-title-link");
+
+		await page.locator("input").fill("first");
+		await expect(titles).toHaveText(["A", "B", "C", "D"]);
+
+		await page.locator("input").fill("second");
+		await expect(titles).toHaveText(["D", "B"]);
+
+		await page.locator("input").fill("third");
+		await expect(titles).toHaveText(["C", "D", "A", "B"]);
+	});
+});
+
 test.describe("search endpoint", () => {
 	for (const router of [undefined, "hash"] as const) {
 		test(`is not read from the page url (${

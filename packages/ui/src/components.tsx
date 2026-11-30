@@ -546,13 +546,23 @@ function HitList(props: {
 		return <View cn="sr-only">{t("no-results")}</View>;
 	}
 
+	const usedKeys = new Set<string>();
+
 	return (
 		<>
 			{props.hits.map((hit, index) => {
 				const last = index === props.hits.length - 1;
+
+				// Hits can share the url and the score
+				let key = hit.url + hit.score;
+				while (usedKeys.has(key)) {
+					key += ":" + hit.index;
+				}
+				usedKeys.add(key);
+
 				return (
 					<Hit
-						key={hit.url + hit.score}
+						key={key}
 						hit={hit}
 						groupId={props.groupId}
 						containerRef={last ? hitRef : undefined}
