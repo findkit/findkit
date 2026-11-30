@@ -1,3 +1,19 @@
+## v1.7.2
+
+2026-11-30
+
+**Security release. Upgrading is recommended for all users.**
+
+This release fixes a cross-site scripting (XSS) vulnerability. A specially crafted link to a page using Findkit UI could cause the search to load its results from a server other than Findkit, and content from that response could then run as script on the page. All earlier versions are affected, unless the custom `searchEndpoint` option is used.
+
+Thanks to [@kta1kri](https://github.com/kta1kri) for finding the issue and reporting it responsibly.
+
+- Messages in the search response are rendered as a limited set of elements instead of raw HTML, and hit links must be absolute `http(s)` URLs (#229) [ee7f149](https://github.com/findkit/findkit/commit/ee7f149) - Lauri Saarni
+- The public token is validated before the search endpoint is built. An invalid token now throws `[findkit] Invalid public token` (#232) [83abe42](https://github.com/findkit/findkit/commit/83abe42) - Lauri Saarni
+- Every hit in a list gets a unique key, also when hits share the same URL and score (#231) [6863a58](https://github.com/findkit/findkit/commit/6863a58) - Lauri Saarni
+
+All changes https://github.com/findkit/findkit/compare/ui/v1.7.1...ui/v1.7.2
+
 ## v1.7.1
 
 2026-11-24
